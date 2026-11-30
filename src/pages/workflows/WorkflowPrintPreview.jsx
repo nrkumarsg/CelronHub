@@ -306,7 +306,7 @@ export default function WorkflowPrintPreview() {
                 <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
                     {/* Quick Edit Links */}
                     <button
-                        onClick={() => navigate(`/workflows/editor/${encodeURIComponent(doc.document_type || 'Tax Invoice')}/${doc.id}`)}
+                        onClick={() => navigate(`/workflows/editor/${encodeURIComponent((doc.document_type || 'Tax Invoice').toLowerCase().replace(/\s+/g, '-'))}/${doc.id}`)}
                         style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 12px', background: '#fff', border: '1px solid #cbd5e1', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '0.8rem', color: '#1e293b' }}
                         title={`Edit ${doc.document_no}`}
                     >
@@ -314,7 +314,7 @@ export default function WorkflowPrintPreview() {
                     </button>
                     {secondaryDoc && (
                         <button
-                            onClick={() => navigate(`/workflows/editor/${encodeURIComponent(secondaryDoc.document_type || 'Delivery Order')}/${secondaryDoc.id}`)}
+                            onClick={() => navigate(`/workflows/editor/${encodeURIComponent((secondaryDoc.document_type || 'Delivery Order').toLowerCase().replace(/\s+/g, '-'))}/${secondaryDoc.id}`)}
                             style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 12px', background: '#fff', border: '1px solid #cbd5e1', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '0.8rem', color: '#1e293b' }}
                             title={`Edit ${secondaryDoc.document_no}`}
                         >

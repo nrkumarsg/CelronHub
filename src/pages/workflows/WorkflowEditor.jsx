@@ -3579,8 +3579,46 @@ export default function WorkflowEditor() {
 
             const effectiveCompanyId = profile?.company_id || activeCompanyId || formData.company_id || '8431cd0b-7449-44a5-8213-2a8680d09ebe';
 
+            // Synchronously compute subtotal, discount, tax, and total from uniqueItems so quick save/print never uses stale state
+            const liveSub = uniqueItems.reduce((acc, curr) => {
+                if (curr.is_section || curr.is_note) return acc;
+                const qty = parseFloat(curr.quantity) || 0;
+                const price = parseFloat(curr.unit_price) || 0;
+                const amt = curr.amount !== undefined ? (parseFloat(curr.amount) || 0) : Math.round(qty * price * 100) / 100;
+                return acc + amt;
+            }, 0);
+            const roundedSub = Math.round(liveSub * 100) / 100;
+
+            let discAmt = 0;
+            if (discountType === 'percent') {
+                const dPct = parseFloat(formData.discount_percent) || 0;
+                discAmt = roundedSub * (dPct / 100);
+            } else {
+                discAmt = parseFloat(formData.discount_amount) || 0;
+            }
+            const roundedDiscAmt = Math.round(discAmt * 100) / 100;
+            const discountedSub = roundedSub - roundedDiscAmt;
+
+            const liveTax = uniqueItems.reduce((acc, curr) => {
+                if (curr.is_section || curr.is_note) return acc;
+                if (curr.tax_enabled === false) return acc;
+                const tRate = parseFloat(curr.tax_rate ?? 9) || 0;
+                const qty = parseFloat(curr.quantity) || 0;
+                const price = parseFloat(curr.unit_price) || 0;
+                const itemAmount = curr.amount !== undefined ? (parseFloat(curr.amount) || 0) : Math.round(qty * price * 100) / 100;
+                const itemWeight = roundedSub > 0 ? itemAmount / roundedSub : 0;
+                const itemDiscountedAmount = itemAmount - (roundedDiscAmt * itemWeight);
+                return acc + (itemDiscountedAmount * (tRate / 100));
+            }, 0);
+            const roundedTax = Math.round(liveTax * 100) / 100;
+            const roundedTotal = Math.round((discountedSub + roundedTax) * 100) / 100;
+
             const dataToSave = { 
                 ...formData, 
+                subtotal: roundedSub,
+                discount_amount: roundedDiscAmt,
+                tax_amount: roundedTax,
+                total_amount: roundedTotal,
                 expiry_date: computedExpiry,
                 company_id: effectiveCompanyId,
                 zero_total: isZeroTotal,
@@ -3595,10 +3633,10 @@ export default function WorkflowEditor() {
             const { data, error } = await saveWorkflowDocument(dataToSave, uniqueItems);
             if (error) throw error;
 
-            // --- Amendment PDF: auto-generate for existing/new suite documents ---
+            // --- Amendment PDF: auto-generate for existing/new suite documents & quotations ---
             // Runs in background so the UI is not blocked
             const isSuiteDoc = data.is_job || [
-                'Order Acknowledgment', 'Delivery Order', 'Packing List',
+                'Quotation', 'Order Acknowledgment', 'Delivery Order', 'Packing List',
                 'Proforma Invoice', 'Tax Invoice', 'Certificate', 'Service Report', 'Credit Note'
             ].includes(data.document_type);
 
@@ -4219,15 +4257,20 @@ export default function WorkflowEditor() {
         }
         // Open print window synchronously on user gesture to prevent browser popup blockers
         const printWin = window.open('about:blank', '_blank');
+        if (printWin) {
+            printWin.document.write('<div style="font-family:Inter,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;color:#334155;font-weight:600;">Saving latest changes & preparing document for printing...</div>');
+        }
         setSaving(true);
+        let savedDoc = null;
         try {
-            await handleSave();
+            savedDoc = await handleSave();
         } catch (e) {
             console.warn('Auto-save prior to print warning:', e);
         } finally {
             setSaving(false);
         }
-        const targetUrl = `/workflows/print/${id}?showSignature=${showSignature}&zeroTotal=${isZeroTotal}`;
+        const targetId = savedDoc?.id || id || currentIdRef.current;
+        const targetUrl = `/workflows/print/${targetId}?showSignature=${showSignature}&zeroTotal=${isZeroTotal}&t=${Date.now()}`;
         if (printWin && !printWin.closed) {
             printWin.location.href = targetUrl;
         } else {

@@ -471,28 +471,48 @@ const WorkflowDocumentLayout = ({ doc, settings, logoBase64, signatureBase64, pa
             {/* Footer Section */}
             <div className="footer-section">
                 
-                {/* Totals Section - Separate Rounded Box */}
+                    {/* Totals Section - Separate Rounded Box */}
                 <div className="page-break-avoid" style={{ width: '100%', marginBottom: '8px', pageBreakInside: 'avoid', breakInside: 'avoid' }}>
-                    {!isDeliveryDoc && !isEnquiry && (
+                    {!isDeliveryDoc && !isEnquiry && (() => {
+                        const liveItemsSubtotal = (doc.items || []).reduce((acc, it) => {
+                            if (it.is_section || it.is_note) return acc;
+                            const amt = it.amount !== undefined ? (parseFloat(it.amount) || 0) : ((parseFloat(it.quantity) || 0) * (parseFloat(it.unit_price) || 0));
+                            return acc + amt;
+                        }, 0);
+                        const effectiveSubtotal = Math.round((liveItemsSubtotal > 0 ? liveItemsSubtotal : (parseFloat(doc.subtotal) || 0)) * 100) / 100;
+                        const effectiveDiscount = Math.round((parseFloat(doc.discount_amount) || 0) * 100) / 100;
+                        const discountedSub = effectiveSubtotal - effectiveDiscount;
+                        const liveItemsTax = (doc.items || []).reduce((acc, it) => {
+                            if (it.is_section || it.is_note || it.tax_enabled === false) return acc;
+                            const tRate = parseFloat(it.tax_rate ?? 9) || 0;
+                            const itemAmt = it.amount !== undefined ? (parseFloat(it.amount) || 0) : ((parseFloat(it.quantity) || 0) * (parseFloat(it.unit_price) || 0));
+                            const weight = effectiveSubtotal > 0 ? itemAmt / effectiveSubtotal : 0;
+                            const discItemAmt = itemAmt - (effectiveDiscount * weight);
+                            return acc + (discItemAmt * (tRate / 100));
+                        }, 0);
+                        const effectiveTax = Math.round(((doc.items && doc.items.length > 0) ? liveItemsTax : (parseFloat(doc.tax_amount) || 0)) * 100) / 100;
+                        const effectiveTotal = Math.round(((doc.items && doc.items.length > 0) ? (discountedSub + effectiveTax) : (parseFloat(doc.total_amount) || 0)) * 100) / 100;
+
+                        return (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                             <div style={{ display: 'flex', border: styles.border, borderRadius: '8px', background: '#f8fafc', alignItems: 'stretch', width: '100%', overflow: 'hidden' }}>
                                 {/* Tax/Subtotal info - Stacked Vertically */}
                                 <div style={{ padding: '5px 16px', display: 'flex', flexDirection: 'column', gap: '2px', justifyContent: 'center', width: '55%', borderRight: '1px solid #ffffff' }}>
                                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                                         <span style={{ ...styles.h4, minWidth: '110px' }}>UNTAXED AMOUNT:</span>
-                                        <span style={styles.bodyBold}>{isZeroTotal ? '0.00' : (doc.subtotal || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                                        <span style={styles.bodyBold}>{isZeroTotal ? '0.00' : effectiveSubtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                     </div>
-                                    {!isZeroTotal && doc.discount_amount > 0 && (
+                                    {!isZeroTotal && effectiveDiscount > 0 && (
                                         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                                             <span style={{ ...styles.h4, minWidth: '110px', color: '#ef4444' }}>
                                                 DISCOUNT {parseFloat(doc.discount_percent) > 0 ? `(${doc.discount_percent}%)` : ''}:
                                             </span>
-                                            <span style={{ ...styles.bodyBold, color: '#ef4444' }}>- {(doc.discount_amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                                            <span style={{ ...styles.bodyBold, color: '#ef4444' }}>- {effectiveDiscount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                         </div>
                                     )}
                                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                                         <span style={{ ...styles.h4, minWidth: '110px' }}>GST (9%):</span>
-                                        <span style={styles.bodyBold}>{isZeroTotal ? '0.00' : (doc.tax_amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                                        <span style={styles.bodyBold}>{isZeroTotal ? '0.00' : effectiveTax.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                     </div>
                                 </div>
                                 
@@ -501,7 +521,7 @@ const WorkflowDocumentLayout = ({ doc, settings, logoBase64, signatureBase64, pa
                                     <span style={{ ...styles.h3, color: '#ffffff', margin: 0, fontSize: '12px' }}>
                                         {isCreditNote ? 'TOTAL CREDITED' : 'TOTAL'} ({doc.currency || 'SGD'})
                                     </span>
-                                    <span style={{ fontSize: '15px', fontWeight: 900, color: '#ffffff' }}>{isZeroTotal ? '0.00' : (doc.total_amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                                    <span style={{ fontSize: '15px', fontWeight: 900, color: '#ffffff' }}>{isZeroTotal ? '0.00' : effectiveTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                 </div>
                             </div>
 
@@ -517,11 +537,12 @@ const WorkflowDocumentLayout = ({ doc, settings, logoBase64, signatureBase64, pa
                                     gap: '6px'
                                 }}>
                                     <span style={{ fontWeight: 700 }}>AMOUNT IN WORDS:</span>
-                                    <span>{amountToWords(doc.total_amount, doc.currency)}</span>
+                                    <span>{amountToWords(effectiveTotal, doc.currency)}</span>
                                 </div>
                             )}
                         </div>
-                    )}
+                        );
+                    })()}
                 </div>
 
                 {/* Terms & Conditions (Prioritized for Quotations) */}

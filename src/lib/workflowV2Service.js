@@ -746,6 +746,9 @@ export const saveWorkflowDocument = async (docData, lineItems) => {
         if (headerData[key] !== undefined) sanitizedHeader[key] = headerData[key];
     });
 
+    // Always stamp updated_at so edits and amendments reflect their latest save timestamp
+    sanitizedHeader.updated_at = new Date().toISOString();
+
     // Nest salesperson details into delivery_verification if they exist at top level
     if (headerData.salesperson_phone || headerData.salesperson_email) {
         sanitizedHeader.delivery_verification = {
@@ -961,10 +964,6 @@ export const saveWorkflowDocument = async (docData, lineItems) => {
         // Run stock adjustment before we delete the old line items
         await adjustStockForWorkflowDocument(savedDoc, lineItems, false);
 
-        if (!isNew) {
-            await supabase.from('workflow_line_items').delete().eq('document_id', savedDoc.id);
-        }
-
         // Deduplicate items before saving
         const uniqueItems = [];
         const seen = new Set();
@@ -991,7 +990,7 @@ export const saveWorkflowDocument = async (docData, lineItems) => {
                     quantity: qty,
                     unit_price: price,
                     uom: item.uom || 'UNIT(S)',
-                    amount: qty * price,
+                    amount: Math.round(qty * price * 100) / 100,
                     sort_order: uniqueItems.length,
                     tax_rate: parseFloat(item.tax_rate ?? 9) || 0,
                     tax_enabled: item.tax_enabled !== false,
@@ -1001,6 +1000,16 @@ export const saveWorkflowDocument = async (docData, lineItems) => {
                 seen.add(key);
             }
         });
+
+        if (!isNew) {
+            const { error: delError } = await supabase
+                .from('workflow_line_items')
+                .delete()
+                .eq('document_id', savedDoc.id);
+            if (delError) {
+                console.warn('Warning deleting old workflow_line_items:', delError);
+            }
+        }
 
         if (uniqueItems.length > 0) {
             const { error: itemError } = await supabase
