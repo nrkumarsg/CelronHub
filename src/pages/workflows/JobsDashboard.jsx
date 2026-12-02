@@ -21,9 +21,39 @@ import {
 import { isTokenValid, connectGoogleAPI } from '../../lib/googleAuthService';
 import { getDocumentSettings, getPartners } from '../../lib/store';
 import SearchableSelect from '../../components/common/SearchableSelect';
+import { useResizableColumns, ResizableColGroup, ResizableTh } from '../../components/common/ResizableTable';
 import JobEverydayUpdateModal from '../../components/workflows/JobEverydayUpdateModal';
 import EagleDriveTreeViewer from '../../components/workflows/EagleDriveTreeViewer';
 import toast from 'react-hot-toast';
+
+const JOB_CONTROL_COLUMNS = [
+    { key: 'cel_job_no', defaultWidth: 135, minWidth: 90 },
+    { key: 'customer', defaultWidth: 230, minWidth: 110 },
+    { key: 'po_info', defaultWidth: 165, minWidth: 95 },
+    { key: 'description', defaultWidth: 250, minWidth: 100 },
+    { key: 'value', defaultWidth: 125, minWidth: 85 },
+    { key: 'attachment', defaultWidth: 105, minWidth: 75 },
+    { key: 'folder', defaultWidth: 70, minWidth: 55 },
+    { key: 'actions', defaultWidth: 310, minWidth: 130 }
+];
+
+const JOB_DETAILED_COLUMNS = [
+    { key: 'job_no', defaultWidth: 190, minWidth: 110 },
+    { key: 'customer', defaultWidth: 180, minWidth: 100 },
+    { key: 'vessel', defaultWidth: 150, minWidth: 90 },
+    { key: 'description', defaultWidth: 220, minWidth: 110 },
+    { key: 'po_no', defaultWidth: 130, minWidth: 90 },
+    { key: 'po_ref', defaultWidth: 130, minWidth: 90 },
+    { key: 'cust_inv', defaultWidth: 145, minWidth: 100 },
+    { key: 'cust_paid', defaultWidth: 130, minWidth: 95 },
+    { key: 'suppliers', defaultWidth: 170, minWidth: 100 },
+    { key: 'supp_inv', defaultWidth: 145, minWidth: 100 },
+    { key: 'supp_paid', defaultWidth: 130, minWidth: 95 },
+    { key: 'profit', defaultWidth: 125, minWidth: 90 },
+    { key: 'drive', defaultWidth: 95, minWidth: 70 },
+    { key: 'status', defaultWidth: 115, minWidth: 85 },
+    { key: 'actions', defaultWidth: 255, minWidth: 140 }
+];
 
 const stripHtml = (html) => {
     if (!html) return '';
@@ -53,6 +83,8 @@ export default function JobsDashboard() {
     const [selectedDriveTreeJob, setSelectedDriveTreeJob] = useState(null);
     const [editingJob, setEditingJob] = useState(null);
     const [everydayModalOpen, setEverydayModalOpen] = useState(false);
+    const jobControlResizer = useResizableColumns('celron_jobs_control_cols_v1', JOB_CONTROL_COLUMNS);
+    const jobDetailedResizer = useResizableColumns('celron_jobs_detailed_cols_v1', JOB_DETAILED_COLUMNS);
 
     // Sync with URL search params whenever they change
     useEffect(() => {
@@ -1509,6 +1541,30 @@ export default function JobsDashboard() {
                             <span>Tile Filter: {tableSubTab} ({sortedTableDocs.length})</span>
                         </div>
 
+                        {jobControlResizer.isCustomized && (
+                            <button
+                                type="button"
+                                onClick={jobControlResizer.resetAllColumns}
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '5px',
+                                    padding: '5px 10px',
+                                    borderRadius: '8px',
+                                    border: '1px solid #cbd5e1',
+                                    background: '#f8fafc',
+                                    color: '#475569',
+                                    fontSize: '0.78rem',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                    transition: 'all 0.15s ease'
+                                }}
+                                title="Reset all column widths to default"
+                            >
+                                <RefreshCcw size={13} /> Reset Widths
+                            </button>
+                        )}
+
                         <button
                             onClick={() => setTableCompactWindow(!tableCompactWindow)}
                             style={{
@@ -1615,23 +1671,26 @@ export default function JobsDashboard() {
                         maxHeight: tableCompactWindow ? '330px' : 'calc(100vh - 240px)',
                         minHeight: tableCompactWindow ? 'auto' : '560px',
                         overflowY: 'auto',
+                        overflowX: 'auto',
                         border: '1px solid #e2e8f0',
                         borderRadius: '12px 12px 0 0',
                         boxShadow: '0 4px 16px rgba(0,0,0,0.03)',
+                        background: '#ffffff',
                         position: 'relative'
                     }}
                 >
-                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
+                    <table className="resizable-table" style={jobControlResizer.getTableStyle({ textAlign: 'left', fontSize: '0.82rem' })}>
+                        <ResizableColGroup columns={JOB_CONTROL_COLUMNS} widths={jobControlResizer.widths} />
                         <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
                             <tr>
-                                <th style={{ width: '120px', padding: '8px 10px', borderBottom: '1px solid #e2e8f0', fontWeight: 700, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase' }}>CEL Job No</th>
-                                <th style={{ width: '25%', minWidth: '200px', padding: '8px 10px', borderBottom: '1px solid #e2e8f0', fontWeight: 700, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase' }}>Customer</th>
-                                <th style={{ width: '170px', padding: '8px 10px', borderBottom: '1px solid #e2e8f0', fontWeight: 700, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase' }}>Purchase Order Info</th>
-                                <th style={{ width: '28%', minWidth: '220px', padding: '8px 10px', borderBottom: '1px solid #e2e8f0', fontWeight: 700, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase' }}>Description</th>
-                                <th style={{ width: '110px', textAlign: 'right', padding: '8px 10px', borderBottom: '1px solid #e2e8f0', fontWeight: 700, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase' }}>Value (SGD)</th>
-                                <th style={{ width: '100px', padding: '8px 10px', borderBottom: '1px solid #e2e8f0', fontWeight: 700, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase' }}>Attachment</th>
-                                <th style={{ width: '70px', textAlign: 'center', padding: '8px 10px', borderBottom: '1px solid #e2e8f0', fontWeight: 700, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase' }}>Folder</th>
-                                <th style={{ width: '260px', textAlign: 'right', padding: '8px 10px', borderBottom: '1px solid #e2e8f0', fontWeight: 700, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase' }}>Actions</th>
+                                <ResizableTh colKey="cel_job_no" resizer={jobControlResizer} style={{ padding: '8px 14px 8px 10px', borderBottom: '1px solid #e2e8f0', fontWeight: 700, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>CEL Job No</ResizableTh>
+                                <ResizableTh colKey="customer" resizer={jobControlResizer} style={{ padding: '8px 14px 8px 10px', borderBottom: '1px solid #e2e8f0', fontWeight: 700, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Customer</ResizableTh>
+                                <ResizableTh colKey="po_info" resizer={jobControlResizer} style={{ padding: '8px 14px 8px 10px', borderBottom: '1px solid #e2e8f0', fontWeight: 700, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Purchase Order Info</ResizableTh>
+                                <ResizableTh colKey="description" resizer={jobControlResizer} style={{ padding: '8px 14px 8px 10px', borderBottom: '1px solid #e2e8f0', fontWeight: 700, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Description</ResizableTh>
+                                <ResizableTh colKey="value" resizer={jobControlResizer} style={{ textAlign: 'right', padding: '8px 14px 8px 10px', borderBottom: '1px solid #e2e8f0', fontWeight: 700, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Value (SGD)</ResizableTh>
+                                <ResizableTh colKey="attachment" resizer={jobControlResizer} style={{ padding: '8px 14px 8px 10px', borderBottom: '1px solid #e2e8f0', fontWeight: 700, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Attachment</ResizableTh>
+                                <ResizableTh colKey="folder" resizer={jobControlResizer} style={{ textAlign: 'center', padding: '8px 14px 8px 10px', borderBottom: '1px solid #e2e8f0', fontWeight: 700, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Folder</ResizableTh>
+                                <ResizableTh colKey="actions" resizer={jobControlResizer} style={{ textAlign: 'right', padding: '8px 14px 8px 10px', borderBottom: '1px solid #e2e8f0', fontWeight: 700, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Actions</ResizableTh>
                             </tr>
                         </thead>
                         <tbody>
@@ -1670,8 +1729,8 @@ export default function JobsDashboard() {
                                 sortedTableDocs.map((doc) => (
                                     <tr key={doc.id || doc.assigned_job_no} className="table-row" style={{ borderBottom: '1px solid #f1f5f9', transition: 'background 0.15s ease' }}>
                                         <td style={{ padding: '6px 10px' }}>
-                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                                                <span style={{ color: '#1e3a8a', fontWeight: 800, fontSize: '0.82rem' }}>
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', overflow: 'hidden' }}>
+                                                <span style={{ color: '#1e3a8a', fontWeight: 800, fontSize: '0.82rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={doc.assigned_job_no || 'TBD'}>
                                                     {doc.assigned_job_no || 'TBD'}
                                                 </span>
                                                 <span style={{
@@ -1759,12 +1818,12 @@ export default function JobsDashboard() {
                                             </div>
                                         </td>
                                         <td style={{ padding: '6px 10px' }}>
-                                            <div style={{ maxWidth: '240px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '0.78rem', lineHeight: '1.3' }} title={doc.subject}>
+                                            <div style={{ width: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '0.78rem', lineHeight: '1.3' }} title={doc.subject}>
                                                 {doc.subject || '-'}
                                             </div>
                                         </td>
-                                        <td className="font-bold" style={{ textAlign: 'right', padding: '6px 10px', fontWeight: 700, fontSize: '0.82rem' }}>
-                                            SGD {(doc.total_amount || doc.delivery_verification?.po_value || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                        <td className="font-bold" style={{ textAlign: 'right', padding: '6px 10px', fontWeight: 700, fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
+                                            SGD {(doc.total_amount || doc.delivery_verification?.po_value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                         </td>
                                         <td style={{ padding: '6px 10px' }}>
                                             {doc.customer_po_attachment_url ? (
@@ -1795,11 +1854,11 @@ export default function JobsDashboard() {
                                             </button>
                                         </td>
                                         <td style={{ textAlign: 'right', padding: '6px 10px' }}>
-                                            <div style={{ display: 'flex', gap: '5px', justifyContent: 'flex-end', alignItems: 'center' }}>
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', justifyContent: 'flex-end', alignItems: 'center' }}>
                                                 <button
                                                     type="button"
                                                     className="btn btn-sm btn-secondary"
-                                                    style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '3px 8px', fontSize: '0.74rem', borderRadius: '5px' }}
+                                                    style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '3px 8px', fontSize: '0.74rem', borderRadius: '5px', whiteSpace: 'nowrap' }}
                                                     onClick={() => {
                                                         if (doc.document_type === 'Enquiry') {
                                                             navigate(`/workflows/enquiry/${doc.id}`);
@@ -1827,7 +1886,7 @@ export default function JobsDashboard() {
                                                 <button
                                                     type="button"
                                                     className="btn btn-sm btn-secondary"
-                                                    style={{ color: '#047857', borderColor: '#a7f3d0', background: '#ecfdf5', display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '3px 8px', fontSize: '0.74rem', borderRadius: '5px', fontWeight: 700 }}
+                                                    style={{ color: '#047857', borderColor: '#a7f3d0', background: '#ecfdf5', display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '3px 8px', fontSize: '0.74rem', borderRadius: '5px', fontWeight: 700, whiteSpace: 'nowrap' }}
                                                     onClick={() => {
                                                         setEditingJob(doc);
                                                         setEverydayModalOpen(true);
@@ -1848,7 +1907,7 @@ export default function JobsDashboard() {
                                                 <button
                                                     type="button"
                                                     className="btn btn-sm btn-secondary"
-                                                    style={{ color: '#ef4444', borderColor: '#fecaca', background: '#fef2f2', display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '3px 8px', fontSize: '0.74rem', borderRadius: '5px' }}
+                                                    style={{ color: '#ef4444', borderColor: '#fecaca', background: '#fef2f2', display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '3px 8px', fontSize: '0.74rem', borderRadius: '5px', whiteSpace: 'nowrap' }}
                                                     onClick={(e) => {
                                                         e.preventDefault();
                                                         e.stopPropagation();
@@ -1879,8 +1938,8 @@ export default function JobsDashboard() {
                                     <td colSpan={4} style={{ textAlign: 'right', padding: '6px 10px', color: 'var(--text-secondary)', fontSize: '0.78rem' }}>
                                         Total for {sortedTableDocs.length} {sortedTableDocs.length === 1 ? 'Record' : 'Records'}:
                                     </td>
-                                    <td style={{ color: 'var(--text-primary)', fontSize: '0.88rem', fontWeight: 800, textAlign: 'right', padding: '6px 10px' }}>
-                                        SGD {sortedTableDocs.reduce((sum, doc) => sum + (parseFloat(doc.delivery_verification?.po_value || doc.total_amount) || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                    <td style={{ color: 'var(--text-primary)', fontSize: '0.88rem', fontWeight: 800, textAlign: 'right', padding: '6px 10px', whiteSpace: 'nowrap' }}>
+                                        SGD {sortedTableDocs.reduce((sum, doc) => sum + (parseFloat(doc.delivery_verification?.po_value || doc.total_amount) || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                     </td>
                                     <td colSpan={3}></td>
                                 </tr>
@@ -1907,6 +1966,7 @@ export default function JobsDashboard() {
                 }}>
                     <span>
                         Showing {tableCompactWindow ? `top 6 rows (scroll for more)` : `all ${sortedTableDocs.length} rows`} for tile: <strong style={{ color: '#4f46e5' }}>{tableSubTab}</strong> ({sortedTableDocs.length} matching jobs/docs)
+                        <span style={{ marginLeft: '10px', color: '#94a3b8', fontWeight: 500 }}>• ↔ Drag column borders to resize</span>
                     </span>
                     <button
                         onClick={() => setTableCompactWindow(!tableCompactWindow)}
@@ -2484,25 +2544,51 @@ export default function JobsDashboard() {
                 </div>
             ) : (
                 /* Table View Mode (Shows all requested columns) */
-                <div className="table-container animate-fade-in" style={{ background: '#ffffff', border: '1px solid var(--border-color)', borderRadius: '16px' }}>
-                    <table>
+                <div className="animate-fade-in">
+                    {jobDetailedResizer.isCustomized && (
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '10px' }}>
+                            <button
+                                type="button"
+                                onClick={jobDetailedResizer.resetAllColumns}
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '5px',
+                                    padding: '5px 10px',
+                                    borderRadius: '8px',
+                                    border: '1px solid #cbd5e1',
+                                    background: '#ffffff',
+                                    color: '#475569',
+                                    fontSize: '0.78rem',
+                                    fontWeight: 700,
+                                    cursor: 'pointer'
+                                }}
+                                title="Reset all column widths to default"
+                            >
+                                <RefreshCcw size={13} /> Reset Column Widths
+                            </button>
+                        </div>
+                    )}
+                <div className="table-container" style={{ background: '#ffffff', border: '1px solid var(--border-color)', borderRadius: '16px', overflowX: 'auto' }}>
+                    <table className="resizable-table" style={jobDetailedResizer.getTableStyle()}>
+                        <ResizableColGroup columns={JOB_DETAILED_COLUMNS} widths={jobDetailedResizer.widths} />
                         <thead>
                             <tr style={{ background: '#f8fafc' }}>
-                                <th>Job No</th>
-                                <th>Customer</th>
-                                <th>Vessel / Location</th>
-                                <th>Job Description</th>
-                                <th>Customer PO No</th>
-                                <th>PO Reference</th>
-                                <th style={{ textAlign: 'right' }}>Customer Invoice (SGD)</th>
-                                <th>Customer Paid Status</th>
-                                <th>Suppliers / Subcontractors</th>
-                                <th style={{ textAlign: 'right' }}>Supplier Invoice (SGD)</th>
-                                <th>Supplier Paid Status</th>
-                                <th style={{ textAlign: 'right' }}>Profit (SGD)</th>
-                                <th style={{ textAlign: 'center' }}>Drive Folders</th>
-                                <th>Status</th>
-                                <th style={{ textAlign: 'right' }}>Actions</th>
+                                <ResizableTh colKey="job_no" resizer={jobDetailedResizer}>Job No</ResizableTh>
+                                <ResizableTh colKey="customer" resizer={jobDetailedResizer}>Customer</ResizableTh>
+                                <ResizableTh colKey="vessel" resizer={jobDetailedResizer}>Vessel / Location</ResizableTh>
+                                <ResizableTh colKey="description" resizer={jobDetailedResizer}>Job Description</ResizableTh>
+                                <ResizableTh colKey="po_no" resizer={jobDetailedResizer}>Customer PO No</ResizableTh>
+                                <ResizableTh colKey="po_ref" resizer={jobDetailedResizer}>PO Reference</ResizableTh>
+                                <ResizableTh colKey="cust_inv" resizer={jobDetailedResizer} style={{ textAlign: 'right' }}>Customer Invoice (SGD)</ResizableTh>
+                                <ResizableTh colKey="cust_paid" resizer={jobDetailedResizer}>Customer Paid Status</ResizableTh>
+                                <ResizableTh colKey="suppliers" resizer={jobDetailedResizer}>Suppliers / Subcontractors</ResizableTh>
+                                <ResizableTh colKey="supp_inv" resizer={jobDetailedResizer} style={{ textAlign: 'right' }}>Supplier Invoice (SGD)</ResizableTh>
+                                <ResizableTh colKey="supp_paid" resizer={jobDetailedResizer}>Supplier Paid Status</ResizableTh>
+                                <ResizableTh colKey="profit" resizer={jobDetailedResizer} style={{ textAlign: 'right' }}>Profit (SGD)</ResizableTh>
+                                <ResizableTh colKey="drive" resizer={jobDetailedResizer} style={{ textAlign: 'center' }}>Drive Folders</ResizableTh>
+                                <ResizableTh colKey="status" resizer={jobDetailedResizer}>Status</ResizableTh>
+                                <ResizableTh colKey="actions" resizer={jobDetailedResizer} style={{ textAlign: 'right' }}>Actions</ResizableTh>
                             </tr>
                         </thead>
                         <tbody>
@@ -2510,8 +2596,8 @@ export default function JobsDashboard() {
                                 <tr key={job.jobNo} className="table-row">
                                     {/* Job No */}
                                     <td className="font-bold" style={{ color: '#1e3a8a', padding: '12px 8px' }}>
-                                        <div style={{ fontSize: '0.98rem', marginBottom: '6px' }}>{job.jobNo}</div>
-                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', maxWidth: '180px' }}>
+                                        <div style={{ fontSize: '0.98rem', marginBottom: '6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{job.jobNo}</div>
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', maxWidth: '100%' }}>
                                             <button onClick={(e) => { e.stopPropagation(); e.preventDefault(); handleNavigateToTab(job, 'items'); }} className="table-quick-link-btn items" title="Order Lines (Scope)"><Package size={11} /></button>
                                             <button onClick={(e) => { e.stopPropagation(); e.preventDefault(); handleNavigateToTab(job, 'workflow'); }} className="table-quick-link-btn workflow" title="Workflow Suite (Documents)"><FileText size={11} /></button>
                                             <button onClick={(e) => { e.stopPropagation(); e.preventDefault(); handleNavigateToTab(job, 'other'); }} className="table-quick-link-btn po" title="PO & Reference Info"><CreditCard size={11} /></button>
@@ -2530,7 +2616,7 @@ export default function JobsDashboard() {
                                     
                                     {/* Job Description */}
                                     <td>
-                                        <div style={{ maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={job.description}>
+                                        <div style={{ width: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={job.description}>
                                             {job.description}
                                         </div>
                                         {job.jobMajor && (
@@ -2580,7 +2666,7 @@ export default function JobsDashboard() {
                                     
                                     {/* Suppliers */}
                                     <td>
-                                        <div style={{ maxWidth: '150px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={job.suppliersList}>
+                                        <div style={{ width: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={job.suppliersList}>
                                             {job.suppliersList}
                                         </div>
                                     </td>
@@ -2653,11 +2739,11 @@ export default function JobsDashboard() {
                                     
                                     {/* Actions */}
                                     <td style={{ textAlign: 'right' }}>
-                                        <div style={{ display: 'inline-flex', gap: '6px', justifyContent: 'flex-end', alignItems: 'center' }}>
+                                        <div style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '6px', justifyContent: 'flex-end', alignItems: 'center' }}>
                                             {/* Daily Update */}
                                             <button
                                                 className="btn btn-secondary"
-                                                style={{ padding: '6px 10px', fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#047857', borderColor: '#a7f3d0', background: '#ecfdf5', fontWeight: 700 }}
+                                                style={{ padding: '6px 10px', fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#047857', borderColor: '#a7f3d0', background: '#ecfdf5', fontWeight: 700, whiteSpace: 'nowrap' }}
                                                 onClick={() => {
                                                     setEditingJob(job.masterJob || job.allDocs[0] || job);
                                                     setEverydayModalOpen(true);
@@ -2705,6 +2791,7 @@ export default function JobsDashboard() {
                             ))}
                         </tbody>
                     </table>
+                </div>
                 </div>
             )}
                 </>

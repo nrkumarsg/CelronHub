@@ -487,6 +487,27 @@ tr:hover {
   /* gentle hover */
 }
 
+/* Resizable Table Columns */
+.resizable-table {
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.resizable-table th,
+.resizable-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
+}
+
+.resizable-table td {
+  border-right: 1px solid rgba(226, 232, 240, 0.55);
+}
+
+.resizable-table td:last-child {
+  border-right: none;
+}
+
 /* Forms */
 .form-group {
   margin-bottom: 24px;

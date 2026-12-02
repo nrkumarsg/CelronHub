@@ -26,10 +26,42 @@ import CustomerEnquiryForm from '../../components/CustomerEnquiryForm';
 import JobEditV2Modal from '../../components/workflows/JobEditV2Modal';
 import ReceivePaymentModal from '../../components/workflow/ReceivePaymentModal';
 import SearchableSelect from '../../components/common/SearchableSelect';
+import { useResizableColumns, ResizableColGroup, ResizableTh } from '../../components/common/ResizableTable';
 import ModuleSwitcherHeader from '../../components/common/ModuleSwitcherHeader';
 import { getPartners, getDocumentSettings } from '../../lib/store';
 import SmartUploadPanel from '../../components/upload/SmartUploadPanel';
 import DeliveryOrderLabelModal from '../../components/workflow/DeliveryOrderLabelModal';
+
+const WORKFLOW_SOA_COLUMNS = [
+    { key: 'customer', defaultWidth: 260, minWidth: 120 },
+    { key: 'outstanding', defaultWidth: 165, minWidth: 110 },
+    { key: 'invoiced', defaultWidth: 155, minWidth: 100 },
+    { key: 'paid', defaultWidth: 155, minWidth: 100 },
+    { key: 'last_tx', defaultWidth: 145, minWidth: 100 },
+    { key: 'actions', defaultWidth: 170, minWidth: 120 }
+];
+
+const WORKFLOW_JOB_COLUMNS = [
+    { key: 'cel_job_no', defaultWidth: 135, minWidth: 90 },
+    { key: 'customer', defaultWidth: 235, minWidth: 110 },
+    { key: 'po_info', defaultWidth: 170, minWidth: 95 },
+    { key: 'description', defaultWidth: 250, minWidth: 100 },
+    { key: 'value', defaultWidth: 130, minWidth: 85 },
+    { key: 'attachment', defaultWidth: 110, minWidth: 75 },
+    { key: 'folder', defaultWidth: 75, minWidth: 55 },
+    { key: 'actions', defaultWidth: 315, minWidth: 130 }
+];
+
+const WORKFLOW_DOC_COLUMNS = [
+    { key: 'type', defaultWidth: 150, minWidth: 95 },
+    { key: 'doc_no', defaultWidth: 135, minWidth: 90 },
+    { key: 'date', defaultWidth: 125, minWidth: 90 },
+    { key: 'customer', defaultWidth: 230, minWidth: 110 },
+    { key: 'total', defaultWidth: 130, minWidth: 85 },
+    { key: 'status', defaultWidth: 95, minWidth: 70 },
+    { key: 'folder', defaultWidth: 70, minWidth: 55 },
+    { key: 'actions', defaultWidth: 295, minWidth: 130 }
+];
 
 const DOC_TYPES = [
     'Enquiry', 'Quotation', 'Job', 'Purchase Order', 'Order Acknowledgment',
@@ -107,6 +139,20 @@ export default function WorkflowV2Board() {
     const [searchQuery, setSearchQuery] = useState('');
     const [activeType, setActiveType] = useState('All');
     const [viewMode, setViewMode] = useState('board'); // 'board' | 'tools'
+
+    const soaResizer = useResizableColumns('celron_wf_soa_cols_v1', WORKFLOW_SOA_COLUMNS);
+    const jobResizer = useResizableColumns('celron_wf_job_cols_v1', WORKFLOW_JOB_COLUMNS);
+    const docResizer = useResizableColumns('celron_wf_doc_cols_v1', WORKFLOW_DOC_COLUMNS);
+    const activeColumns = activeType === 'Statement of Account'
+        ? WORKFLOW_SOA_COLUMNS
+        : activeType === 'Job'
+        ? WORKFLOW_JOB_COLUMNS
+        : WORKFLOW_DOC_COLUMNS;
+    const boardResizer = activeType === 'Statement of Account'
+        ? soaResizer
+        : activeType === 'Job'
+        ? jobResizer
+        : docResizer;
 
     const workflowTools = [
         { title: 'Universal Finder', description: 'Deep file search and text matching across all documents.', icon: <Search size={24} />, color: '#3b82f6', path: '/workflows/universal-finder' },
@@ -1765,6 +1811,30 @@ export default function WorkflowV2Board() {
                             <span>Tile Filter: {subTab || activeType} ({sortedDocs.length})</span>
                         </div>
 
+                        {boardResizer.isCustomized && (
+                            <button
+                                type="button"
+                                onClick={boardResizer.resetAllColumns}
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '5px',
+                                    padding: '5px 10px',
+                                    borderRadius: '8px',
+                                    border: '1px solid #cbd5e1',
+                                    background: '#f8fafc',
+                                    color: '#475569',
+                                    fontSize: '0.78rem',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                    transition: 'all 0.15s ease'
+                                }}
+                                title="Reset all column widths to default"
+                            >
+                                <RefreshCw size={13} /> Reset Widths
+                            </button>
+                        )}
+
                         <button
                             onClick={() => setCompactWindow(!compactWindow)}
                             style={{
@@ -1796,46 +1866,51 @@ export default function WorkflowV2Board() {
                         maxHeight: compactWindow ? '330px' : 'calc(100vh - 240px)',
                         minHeight: compactWindow ? 'auto' : '560px',
                         overflowY: 'auto',
+                        overflowX: 'auto',
                         border: '1px solid #e2e8f0',
                         borderRadius: '12px 12px 0 0',
                         boxShadow: '0 4px 16px rgba(0,0,0,0.03)',
+                        background: '#ffffff',
                         position: 'relative'
                     }}
                 >
-                    <table>
+                    <table className="resizable-table" style={boardResizer.getTableStyle()}>
+                        <ResizableColGroup columns={activeColumns} widths={boardResizer.widths} />
                         <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
                             {activeType === 'Statement of Account' ? (
                                 <tr>
-                                    <th style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }} onClick={() => setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc')}>
-                                        Customer Name {sortDirection === 'asc' ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
-                                    </th>
-                                    <th>Outstanding Balance</th>
-                                    <th>Total Invoiced</th>
-                                    <th>Total Paid</th>
-                                    <th>Last Transaction</th>
-                                    <th style={{ textAlign: 'right' }}>Actions</th>
+                                    <ResizableTh colKey="customer" resizer={boardResizer} style={{ cursor: 'pointer', whiteSpace: 'nowrap' }} onClick={() => setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc')}>
+                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                                            Customer Name {sortDirection === 'asc' ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
+                                        </span>
+                                    </ResizableTh>
+                                    <ResizableTh colKey="outstanding" resizer={boardResizer} style={{ whiteSpace: 'nowrap' }}>Outstanding Balance</ResizableTh>
+                                    <ResizableTh colKey="invoiced" resizer={boardResizer} style={{ whiteSpace: 'nowrap' }}>Total Invoiced</ResizableTh>
+                                    <ResizableTh colKey="paid" resizer={boardResizer} style={{ whiteSpace: 'nowrap' }}>Total Paid</ResizableTh>
+                                    <ResizableTh colKey="last_tx" resizer={boardResizer} style={{ whiteSpace: 'nowrap' }}>Last Transaction</ResizableTh>
+                                    <ResizableTh colKey="actions" resizer={boardResizer} style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>Actions</ResizableTh>
                                 </tr>
                             ) : activeType === 'Job' ? (
                                 <tr>
-                                    <th style={{ width: '130px' }}>CEL Job No</th>
-                                    <th style={{ width: '25%', minWidth: '220px' }}>Customer</th>
-                                    <th style={{ width: '180px' }}>Purchase Order Info</th>
-                                    <th style={{ width: '30%', minWidth: '250px' }}>Description</th>
-                                    <th style={{ width: '120px', textAlign: 'right' }}>Value (SGD)</th>
-                                    <th style={{ width: '110px' }}>Attachment</th>
-                                    <th style={{ width: '80px', textAlign: 'center' }}>Folder</th>
-                                    <th style={{ width: '280px', textAlign: 'right' }}>Actions</th>
+                                    <ResizableTh colKey="cel_job_no" resizer={boardResizer} style={{ whiteSpace: 'nowrap' }}>CEL Job No</ResizableTh>
+                                    <ResizableTh colKey="customer" resizer={boardResizer} style={{ whiteSpace: 'nowrap' }}>Customer</ResizableTh>
+                                    <ResizableTh colKey="po_info" resizer={boardResizer} style={{ whiteSpace: 'nowrap' }}>Purchase Order Info</ResizableTh>
+                                    <ResizableTh colKey="description" resizer={boardResizer} style={{ whiteSpace: 'nowrap' }}>Description</ResizableTh>
+                                    <ResizableTh colKey="value" resizer={boardResizer} style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>Value (SGD)</ResizableTh>
+                                    <ResizableTh colKey="attachment" resizer={boardResizer} style={{ whiteSpace: 'nowrap' }}>Attachment</ResizableTh>
+                                    <ResizableTh colKey="folder" resizer={boardResizer} style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>Folder</ResizableTh>
+                                    <ResizableTh colKey="actions" resizer={boardResizer} style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>Actions</ResizableTh>
                                 </tr>
                             ) : (
                                 <tr>
-                                    <th style={{ width: '110px' }}>Type</th>
-                                    <th style={{ width: '110px' }}>Document No</th>
-                                    <th style={{ width: '100px' }}>{activeType === 'Order Acknowledgment' ? 'Del / Svc Date' : 'Issue Date'}</th>
-                                    <th style={{ minWidth: '200px' }}>Customer</th>
-                                    <th style={{ width: '100px', textAlign: 'right' }}>Total</th>
-                                    <th style={{ width: '80px' }}>Status</th>
-                                    <th style={{ width: '60px', textAlign: 'center' }}>Folder</th>
-                                    <th style={{ width: '230px', textAlign: 'right' }}>Actions</th>
+                                    <ResizableTh colKey="type" resizer={boardResizer} style={{ whiteSpace: 'nowrap' }}>Type</ResizableTh>
+                                    <ResizableTh colKey="doc_no" resizer={boardResizer} style={{ whiteSpace: 'nowrap' }}>Document No</ResizableTh>
+                                    <ResizableTh colKey="date" resizer={boardResizer} style={{ whiteSpace: 'nowrap' }}>{activeType === 'Order Acknowledgment' ? 'Del / Svc Date' : 'Issue Date'}</ResizableTh>
+                                    <ResizableTh colKey="customer" resizer={boardResizer} style={{ whiteSpace: 'nowrap' }}>Customer</ResizableTh>
+                                    <ResizableTh colKey="total" resizer={boardResizer} style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>Total</ResizableTh>
+                                    <ResizableTh colKey="status" resizer={boardResizer} style={{ whiteSpace: 'nowrap' }}>Status</ResizableTh>
+                                    <ResizableTh colKey="folder" resizer={boardResizer} style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>Folder</ResizableTh>
+                                    <ResizableTh colKey="actions" resizer={boardResizer} style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>Actions</ResizableTh>
                                 </tr>
                             )}
                         </thead>
@@ -1967,11 +2042,11 @@ export default function WorkflowV2Board() {
                                                 </div>
                                             </td>
                                             <td>
-                                                <div style={{ maxWidth: '250px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '0.85rem' }} title={doc.subject}>
+                                                <div style={{ width: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '0.85rem' }} title={doc.subject}>
                                                     {doc.subject || '-'}
                                                 </div>
                                             </td>
-                                            <td className="font-bold" style={{ textAlign: 'right' }}>SGD {(doc.total_amount || doc.delivery_verification?.po_value || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                                            <td className="font-bold" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>SGD {(doc.total_amount || doc.delivery_verification?.po_value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                                             <td>
                                                 {doc.customer_po_attachment_url ? (
                                                     <a href={doc.customer_po_attachment_url} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -1991,7 +2066,7 @@ export default function WorkflowV2Board() {
                                                 </button>
                                             </td>
                                             <td style={{ textAlign: 'right' }}>
-                                                <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'flex-end' }}>
                                                     <button
                                                         type="button"
                                                         className="btn btn-sm btn-secondary"
@@ -2174,7 +2249,7 @@ export default function WorkflowV2Board() {
                                                 </button>
                                             </td>
                                             <td style={{ textAlign: 'right' }}>
-                                                <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end', alignItems: 'center', position: 'relative', zIndex: 10 }}>
+                                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', justifyContent: 'flex-end', alignItems: 'center', position: 'relative', zIndex: 10 }}>
                                                     <button
                                                         type="button"
                                                         style={{
@@ -2610,11 +2685,11 @@ export default function WorkflowV2Board() {
                             {activeType !== 'Statement of Account' && filteredDocs.length > 0 && (
                                 <tfoot style={{ background: '#f8fafc', fontWeight: 'bold', borderTop: '2px solid var(--border-color)' }}>
                                     <tr>
-                                        <td colSpan={activeType === 'Job' ? 4 : 5} style={{ textAlign: 'right', paddingRight: '20px', color: 'var(--text-secondary)' }}>
+                                        <td colSpan={4} style={{ textAlign: 'right', paddingRight: '20px', color: 'var(--text-secondary)' }}>
                                             Total for {filteredDocs.length} {filteredDocs.length === 1 ? 'Record' : 'Records'}:
                                         </td>
-                                        <td style={{ color: 'var(--text-primary)', fontSize: '1.05em', textAlign: 'right' }}>
-                                            SGD {filteredDocs.reduce((sum, doc) => sum + (parseFloat(activeType === 'Job' ? doc.delivery_verification?.po_value : doc.total_amount) || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                        <td style={{ color: 'var(--text-primary)', fontSize: '1.05em', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                            SGD {filteredDocs.reduce((sum, doc) => sum + (parseFloat(activeType === 'Job' ? doc.delivery_verification?.po_value : doc.total_amount) || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                         </td>
                                         <td colSpan={3}></td>
                                     </tr>
@@ -2635,10 +2710,13 @@ export default function WorkflowV2Board() {
                     justifyContent: 'space-between',
                     fontSize: '0.78rem',
                     color: '#64748b',
-                    fontWeight: 600
+                    fontWeight: 600,
+                    flexWrap: 'wrap',
+                    gap: '8px'
                 }}>
                     <span>
                         Showing {compactWindow ? `top 5-6 rows per window` : `all ${sortedDocs.length} rows`} for tile: <strong style={{ color: '#4f46e5' }}>{subTab || activeType}</strong> ({sortedDocs.length} matching jobs/docs)
+                        <span style={{ marginLeft: '10px', color: '#94a3b8', fontWeight: 500 }}>• ↔ Drag column borders to resize</span>
                     </span>
                     <button
                         onClick={() => setCompactWindow(!compactWindow)}
