@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { 
-    X, Save, Loader2, Calendar, User, DollarSign, Tag, Info, 
+    X, Save, Loader2, Calendar, User, Users, DollarSign, Tag, Info, 
     Upload, ExternalLink, Plus, Clock, CheckCircle2, AlertCircle, 
     Trash2, Sparkles, Building2, Ship, MapPin, FileText, ArrowRight,
-    History, CheckSquare, RefreshCw
+    History, CheckSquare, RefreshCw, Pencil
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
@@ -17,8 +17,9 @@ import {
 import { useVesselsStore } from '../../lib/vesselsStore';
 import { openGoogleCalendarWeb, createGoogleCalendarApiEvent } from '../../lib/googleCalendarService';
 import { isTokenValid } from '../../lib/googleAuthService';
-import { getPartners } from '../../lib/store';
+import { getPartners, getContactsByPartner } from '../../lib/store';
 import SearchableSelect from '../common/SearchableSelect';
+import { Modal, QuickPartnerContactDualAdd, QuickVesselAdd } from '../workflow/QuickAddForms';
 import toast from 'react-hot-toast';
 
 // Available Pipeline Stages and Status Tells
@@ -50,6 +51,10 @@ export default function JobEverydayUpdateModal({
     const [loading, setLoading] = useState(false);
     const [uploading, setUploading] = useState(false);
     const [selectedFile, setSelectedFile] = useState(null);
+    const [showPartnerModal, setShowPartnerModal] = useState(false);
+    const [partnerModalInitial, setPartnerModalInitial] = useState(null);
+    const [showVesselModal, setShowVesselModal] = useState(false);
+    const [vesselModalInitial, setVesselModalInitial] = useState(null);
 
     // Mode: 'existing' or 'new'
     const [mode, setMode] = useState(() => (job ? 'existing' : 'new'));
@@ -182,14 +187,11 @@ export default function JobEverydayUpdateModal({
     useEffect(() => {
         if (formData.partner_id) {
             const fetchContacts = async () => {
-                const { data } = await supabase
-                    .from('contacts')
-                    .select('id, first_name, last_name')
-                    .eq('partner_id', formData.partner_id);
-                if (data) {
+                const data = await getContactsByPartner(formData.partner_id);
+                if (data && data.length > 0) {
                     setContacts(data.map(c => ({
                         id: c.id,
-                        name: `${c.first_name || ''} ${c.last_name || ''}`.trim() || 'Unnamed Contact'
+                        name: c.name || `${c.first_name || ''} ${c.last_name || ''}`.trim() || 'Unnamed Contact'
                     })));
                 } else {
                     setContacts([]);
@@ -200,6 +202,36 @@ export default function JobEverydayUpdateModal({
             setContacts([]);
         }
     }, [formData.partner_id]);
+
+    const openAddPartnerModal = (typedName = '') => {
+        const clean = typeof typedName === 'string' ? typedName.trim() : '';
+        setPartnerModalInitial({
+            name: clean,
+            types: ['Customer']
+        });
+        setShowPartnerModal(true);
+    };
+
+    const openEditSelectedPartnerModal = async () => {
+        if (!formData.partner_id) {
+            openAddPartnerModal('');
+            return;
+        }
+        try {
+            const { data: fullP } = await supabase
+                .from('partners')
+                .select('*')
+                .eq('id', formData.partner_id)
+                .maybeSingle();
+            const fallback = partners.find(p => p.id === formData.partner_id);
+            setPartnerModalInitial(fullP || fallback || { types: ['Customer'] });
+            setShowPartnerModal(true);
+        } catch {
+            const fallback = partners.find(p => p.id === formData.partner_id);
+            setPartnerModalInitial(fallback || { types: ['Customer'] });
+            setShowPartnerModal(true);
+        }
+    };
 
     if (!isOpen) return null;
 
@@ -644,45 +676,56 @@ export default function JobEverydayUpdateModal({
 
                             {/* Customer Selector (SearchableSelect) */}
                             <div className="form-item">
-                                <label className="form-label">Customer / Partner *</label>
+                                <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <span>Customer / Partner *</span>
+                                    <span style={{ display: 'inline-flex', gap: '4px' }}>
+                                        <button
+                                            type="button"
+                                            onClick={() => openAddPartnerModal('')}
+                                            style={{ background: '#eff6ff', color: '#2563eb', border: '1px solid #bfdbfe', borderRadius: '6px', padding: '1px 7px', fontSize: '0.68rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '2px' }}
+                                            title="Add New Customer / Partner"
+                                        >
+                                            <Plus size={11} /> Add New
+                                        </button>
+                                        {formData.partner_id && (
+                                            <button
+                                                type="button"
+                                                onClick={openEditSelectedPartnerModal}
+                                                style={{ background: '#fef3c7', color: '#d97706', border: '1px solid #fde68a', borderRadius: '6px', padding: '1px 7px', fontSize: '0.68rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '2px' }}
+                                                title="Edit Selected Customer & Contacts"
+                                            >
+                                                <Pencil size={10} /> Edit
+                                            </button>
+                                        )}
+                                    </span>
+                                </label>
                                 <SearchableSelect
                                     options={partners}
                                     value={formData.partner_id}
                                     name="partner_id"
                                     onChange={handleFieldChange}
                                     placeholder="Search or select customer (e.g. Techsmart)..."
-                                    onAddNew={async (typedName) => {
-                                        if (!typedName?.trim()) return;
-                                        const cleanName = typedName.trim();
-                                        try {
-                                            const { data: newP, error } = await supabase.from('partners').insert([{
-                                                name: cleanName,
-                                                company_id: effectiveCompanyId,
-                                                types: ['Customer']
-                                            }]).select('id, name').single();
-                                            if (error) throw error;
-                                            if (newP) {
-                                                const partnerObj = { id: newP.id, name: newP.name, label: newP.name };
-                                                setPartners(prev => [partnerObj, ...prev]);
-                                                setFormData(prev => ({ ...prev, partner_id: newP.id }));
-                                                toast.success(`Created & selected "${newP.name}"!`);
-                                            }
-                                        } catch (e) {
-                                            console.error('Failed to create partner:', e);
-                                            const tempId = `custom-${Date.now()}`;
-                                            const partnerObj = { id: tempId, name: cleanName, label: cleanName };
-                                            setPartners(prev => [partnerObj, ...prev]);
-                                            setFormData(prev => ({ ...prev, partner_id: tempId, po_description: cleanName }));
-                                            toast.success(`Using customer "${cleanName}"`);
-                                        }
-                                    }}
-                                    addNewText="+ Add New Customer"
+                                    onAddNew={(typedName) => openAddPartnerModal(typedName)}
+                                    addNewText="Add New Customer"
                                 />
                             </div>
 
                             {/* Vessel / Location */}
                             <div className="form-item">
-                                <label className="form-label">Vessel / Location</label>
+                                <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <span>Vessel / Location</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setVesselModalInitial({ vessel_name: '' });
+                                            setShowVesselModal(true);
+                                        }}
+                                        style={{ background: '#eff6ff', color: '#2563eb', border: '1px solid #bfdbfe', borderRadius: '6px', padding: '1px 7px', fontSize: '0.68rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '2px' }}
+                                        title="Add New Vessel / Workplace"
+                                    >
+                                        <Plus size={11} /> Add
+                                    </button>
+                                </label>
                                 <SearchableSelect
                                     options={vessels.map(v => ({
                                         id: v.id,
@@ -693,28 +736,12 @@ export default function JobEverydayUpdateModal({
                                     name="vessel_id"
                                     onChange={handleFieldChange}
                                     placeholder="Search or select vessel / workplace..."
-                                    onAddNew={async (typedVessel) => {
-                                        if (!typedVessel?.trim()) return;
-                                        const cleanName = typedVessel.trim();
-                                        try {
-                                            const { data: newV, error } = await supabase.from('vessels').insert([{
-                                                vessel_name: cleanName,
-                                                company_id: effectiveCompanyId
-                                            }]).select('id, vessel_name').single();
-                                            if (error) throw error;
-                                            if (newV) {
-                                                fetchVessels();
-                                                setFormData(prev => ({ ...prev, vessel_id: newV.id }));
-                                                toast.success(`Added vessel/workplace "${newV.vessel_name}"!`);
-                                            }
-                                        } catch (e) {
-                                            console.error('Failed to create vessel:', e);
-                                            const tempId = `vessel-${Date.now()}`;
-                                            setFormData(prev => ({ ...prev, vessel_id: tempId }));
-                                            toast.success(`Using workplace "${cleanName}"`);
-                                        }
+                                    onAddNew={(typedVessel) => {
+                                        const clean = typeof typedVessel === 'string' ? typedVessel.trim() : '';
+                                        setVesselModalInitial({ vessel_name: clean });
+                                        setShowVesselModal(true);
                                     }}
-                                    addNewText="+ Add New Vessel / Workplace"
+                                    addNewText="Add New Vessel / Workplace"
                                 />
                             </div>
 
@@ -763,14 +790,35 @@ export default function JobEverydayUpdateModal({
 
                             {/* Contact Person */}
                             <div className="form-item">
-                                <label className="form-label">Customer Contact Person</label>
+                                <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <span>Customer Contact Person</span>
+                                    {formData.partner_id && (
+                                        <button
+                                            type="button"
+                                            onClick={openEditSelectedPartnerModal}
+                                            style={{ background: '#eff6ff', color: '#2563eb', border: '1px solid #bfdbfe', borderRadius: '6px', padding: '1px 7px', fontSize: '0.68rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '2px' }}
+                                            title="Add or Manage Contacts for Customer"
+                                        >
+                                            <Plus size={11} /> Add Contact
+                                        </button>
+                                    )}
+                                </label>
                                 <select
                                     name="contact_id"
                                     className="form-input"
                                     value={formData.contact_id}
-                                    onChange={handleFieldChange}
+                                    onChange={(e) => {
+                                        if (e.target.value === '__ADD_NEW_CONTACT__') {
+                                            openEditSelectedPartnerModal();
+                                            return;
+                                        }
+                                        handleFieldChange(e);
+                                    }}
                                 >
                                     <option value="">Select Contact...</option>
+                                    {formData.partner_id && (
+                                        <option value="__ADD_NEW_CONTACT__">+ Add New Contact...</option>
+                                    )}
                                     {contacts.map(c => (
                                         <option key={c.id} value={c.id}>{c.name}</option>
                                     ))}
@@ -1101,6 +1149,93 @@ export default function JobEverydayUpdateModal({
                     </div>
                 </form>
             </div>
+
+            {/* Add / Edit Customer & Contact Modal (Image 4 Component) */}
+            {showPartnerModal && (
+                <Modal
+                    isOpen={showPartnerModal}
+                    onClose={() => {
+                        setShowPartnerModal(false);
+                        setPartnerModalInitial(null);
+                    }}
+                    title={partnerModalInitial?.id ? "Edit Partner & Contact" : "Add New Partner"}
+                    icon={Users}
+                    size="xl"
+                    zIndex={10050}
+                >
+                    <QuickPartnerContactDualAdd
+                        company_id={effectiveCompanyId}
+                        defaultType="Customer"
+                        initialPartner={partnerModalInitial}
+                        partners={partners}
+                        onSuccess={async ({ partner, contact }) => {
+                            if (partner) {
+                                const partnerOpt = {
+                                    id: partner.id,
+                                    name: partner.name,
+                                    label: partner.name,
+                                    category: Array.isArray(partner.types) ? partner.types.join(', ') : 'Customer'
+                                };
+                                setPartners(prev => [partnerOpt, ...prev.filter(p => p.id !== partner.id)]);
+                                setFormData(prev => ({
+                                    ...prev,
+                                    partner_id: partner.id,
+                                    ...(contact?.id ? { contact_id: contact.id } : {})
+                                }));
+                                const refreshedContacts = await getContactsByPartner(partner.id);
+                                if (refreshedContacts && refreshedContacts.length > 0) {
+                                    setContacts(refreshedContacts.map(c => ({
+                                        id: c.id,
+                                        name: c.name || `${c.first_name || ''} ${c.last_name || ''}`.trim() || 'Unnamed Contact'
+                                    })));
+                                } else if (contact?.id) {
+                                    setContacts([{ id: contact.id, name: contact.name || 'Primary Contact' }]);
+                                }
+                                toast.success(`Customer "${partner.name}" saved & selected!`);
+                            }
+                            setShowPartnerModal(false);
+                            setPartnerModalInitial(null);
+                        }}
+                        onCancel={() => {
+                            setShowPartnerModal(false);
+                            setPartnerModalInitial(null);
+                        }}
+                    />
+                </Modal>
+            )}
+
+            {/* Add New Vessel / Workplace Modal */}
+            {showVesselModal && (
+                <Modal
+                    isOpen={showVesselModal}
+                    onClose={() => {
+                        setShowVesselModal(false);
+                        setVesselModalInitial(null);
+                    }}
+                    title="Add New Vessel / Workplace"
+                    icon={Ship}
+                    size="md"
+                    zIndex={10050}
+                >
+                    <QuickVesselAdd
+                        company_id={effectiveCompanyId}
+                        initialData={vesselModalInitial}
+                        onSuccess={(savedVessel) => {
+                            if (savedVessel?.id) {
+                                fetchVessels();
+                                setFormData(prev => ({ ...prev, vessel_id: savedVessel.id }));
+                                toast.success(`Added vessel/workplace "${savedVessel.vessel_name}"!`);
+                            }
+                            setShowVesselModal(false);
+                            setVesselModalInitial(null);
+                        }}
+                        onCancel={() => {
+                            setShowVesselModal(false);
+                            setVesselModalInitial(null);
+                        }}
+                    />
+                </Modal>
+            )}
         </div>
     );
 }

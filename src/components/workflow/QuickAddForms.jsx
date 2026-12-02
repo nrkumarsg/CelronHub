@@ -21,12 +21,12 @@ import { isTokenValid, getStoredToken } from '../../lib/googleAuthService';
 
 
 // Generic Modal Base
-export const Modal = ({ isOpen, onClose, title, children, icon: Icon, size = 'md' }) => {
+export const Modal = ({ isOpen, onClose, title, children, icon: Icon, size = 'md', zIndex = 10050 }) => {
     if (!isOpen) return null;
     const maxWidth = size === 'xl' ? '1300px' : size === 'lg' ? '1000px' : '700px';
 
     return (
-        <div className="quick-modal-overlay">
+        <div className="quick-modal-overlay" style={{ zIndex }} onClick={(e) => e.stopPropagation()}>
             <div className="quick-modal-content" style={{ maxWidth }}>
                 <div className="quick-modal-header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -1419,26 +1419,29 @@ export const QuickContactAdd = ({ company_id, partner_id, partners, initialData,
 };
 
 // NEW: Combined Partner & Contact Dual Add
+const buildDefaultPartnerState = (init, defaultType = 'Supplier') => ({
+    name: '',
+    uen: '',
+    address: '',
+    country: '',
+    email1: '',
+    phone1: '',
+    weblink: '',
+    city: '',
+    pincode: '',
+    brand: '',
+    activity_summary: '',
+    notes: '',
+    business_card_url: '',
+    business_card_back_url: '',
+    ...(init || {}),
+    types: Array.isArray(init?.types) && init.types.length > 0 ? init.types : [defaultType || 'Supplier']
+});
+
 export const QuickPartnerContactDualAdd = ({ company_id, initialPartner, initialContact, partners, onSuccess, onCancel, title, defaultType = 'Supplier' }) => {
     const [activeTab, setActiveTab] = useState('details'); // 'details' | 'documents'
     const [smartPasteEnabled, setSmartPasteEnabled] = useState(false);
-    const [partnerData, setPartnerData] = useState(initialPartner || {
-        name: '',
-        uen: '',
-        types: ['Supplier'],
-        address: '',
-        country: '',
-        email1: '',
-        phone1: '',
-        weblink: '',
-        city: '',
-        pincode: '',
-        brand: '',
-        activity_summary: '',
-        notes: '',
-        business_card_url: '',
-        business_card_back_url: ''
-    });
+    const [partnerData, setPartnerData] = useState(() => buildDefaultPartnerState(initialPartner, defaultType));
     const [contactData, setContactData] = useState(initialContact || {
         name: '', email: '', handphone: '', type: 'Main', department: '', post: ''
     });
@@ -1582,8 +1585,8 @@ export const QuickPartnerContactDualAdd = ({ company_id, initialPartner, initial
 
 
     useEffect(() => {
-        if (initialPartner) setPartnerData(initialPartner);
-    }, [initialPartner]);
+        if (initialPartner) setPartnerData(buildDefaultPartnerState(initialPartner, defaultType));
+    }, [initialPartner, defaultType]);
 
     useEffect(() => {
         if (initialContact) setContactData(initialContact);
@@ -1614,6 +1617,8 @@ export const QuickPartnerContactDualAdd = ({ company_id, initialPartner, initial
             // Sanitize partner payload
             const partnerPayload = { ...partnerData, company_id: validCompanyId };
             delete partnerPayload.contacts;
+            delete partnerPayload.label;
+            delete partnerPayload.category;
             delete partnerPayload.isAiResearching;
             delete partnerPayload.isMapsResearching;
             delete partnerPayload.aiStatus;
@@ -1627,16 +1632,10 @@ export const QuickPartnerContactDualAdd = ({ company_id, initialPartner, initial
             });
 
             // 1. Save Partner
-            const isPartnerExisting = !!partnerData.id;
-            const { data: pData, error: pError } = isPartnerExisting 
-                ? await supabase.from('partners').update(partnerPayload).eq('id', partnerData.id).select()
-                : await supabase.from('partners').insert([partnerPayload]).select();
-            
-            if (pError) throw pError;
-            if (!pData || pData.length === 0) {
+            const savedPartner = await savePartner(partnerPayload);
+            if (!savedPartner) {
                 throw new Error('No partner data returned from database operation');
             }
-            const savedPartner = pData[0];
 
             // 2. Save Contact if name is provided
             let savedContact = null;

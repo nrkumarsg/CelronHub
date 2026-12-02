@@ -3274,6 +3274,10 @@ export default function WorkflowEditor() {
 
         // Handle dual data from QuickPartnerContactDualAdd
         if (data && data.partner) {
+            setPartners(prev => [data.partner, ...prev.filter(p => p.id !== data.partner.id)]);
+            if (data.contact?.id) {
+                setContacts(prev => [data.contact, ...prev.filter(c => c.id !== data.contact.id)]);
+            }
             const partnerTerms = data.partner.customerCreditTime && data.partner.customerCreditTime !== '0'
                 ? `${data.partner.customerCreditTime} Days`
                 : (data.partner.terms || data.partner.payment_terms || '');
@@ -3282,7 +3286,9 @@ export default function WorkflowEditor() {
                 return { 
                     ...prev, 
                     partner_id: data.partner.id, 
+                    partners: data.partner,
                     contact_id: data.contact?.id || '',
+                    contacts: data.contact || null,
                     payment_terms: nextTerms,
                     expiry_date: calculateDueDateFromTerms(prev.issue_date, nextTerms)
                 };
@@ -5029,14 +5035,20 @@ export default function WorkflowEditor() {
         switch (modal.type) {
             case 'partner_id':
             case 'contact_id': {
-                // For either partner or contact, we now show both side-by-side
-                const partner = partners.find(p => p.id === formData.partner_id) || (modal.type === 'partner_id' ? initialData : null);
-                const contact = contacts.find(c => c.id === formData.contact_id) || (modal.type === 'contact_id' ? initialData : null);
+                const defaultPartnerType = ['Enquiry', 'Purchase Order', 'RFQ'].includes(formData.document_type) ? 'Supplier' : 'Customer';
+                const isAddingNewPartner = modal.type === 'partner_id' && modal.mode === 'add';
+                const partner = isAddingNewPartner
+                    ? (initialData || { types: [defaultPartnerType] })
+                    : (partners.find(p => p.id === formData.partner_id) || (modal.type === 'partner_id' ? initialData : null));
+                const contact = isAddingNewPartner
+                    ? null
+                    : (modal.mode === 'add' && modal.type === 'contact_id' ? null : (contacts.find(c => c.id === formData.contact_id) || (modal.type === 'contact_id' ? initialData : null)));
                 
                 return (
                     <QuickPartnerContactDualAdd 
                         company_id={profile.company_id} 
-                        initialPartner={partner || (['Enquiry', 'Purchase Order', 'RFQ'].includes(formData.document_type) ? { types: ['Supplier'] } : { types: ['Customer'] })}
+                        defaultType={defaultPartnerType}
+                        initialPartner={partner || { types: [defaultPartnerType] }}
                         initialContact={contact}
                         partners={partners}
                         onSuccess={handleQuickAddSuccess} 
@@ -5057,7 +5069,7 @@ export default function WorkflowEditor() {
 
     const getModalTitle = () => {
         switch (modal.type) {
-            case 'partner_id': 
+            case 'partner_id': return modal.mode === 'add' ? 'Add New Partner' : 'Customer & Contact Management';
             case 'contact_id': return 'Customer & Contact Management';
             case 'vessel_id': return 'Add New Vessel';
             case 'work_location_id': return 'Add New Location';
@@ -6491,7 +6503,15 @@ export default function WorkflowEditor() {
                                             name="partner_id"
                                             placeholder={`Choose ${formData.document_type === 'Purchase Order' ? 'supplier' : 'partner'}...`}
                                             className="flex-1"
-                                            onAddNew={() => window.open('/partners/new', '_blank')}
+                                            onAddNew={(typedName) => setModal({
+                                                isOpen: true,
+                                                type: 'partner_id',
+                                                mode: 'add',
+                                                initialData: {
+                                                    name: typeof typedName === 'string' ? typedName.trim() : '',
+                                                    types: [formData.document_type === 'Purchase Order' ? 'Supplier' : 'Customer']
+                                                }
+                                            })}
                                             addNewText={formData.document_type === 'Purchase Order' ? "Add New Supplier" : "Add New Customer"}
                                         />
                                         {formData.partner_id && (
@@ -6516,9 +6536,17 @@ export default function WorkflowEditor() {
                                         )}
                                         <button 
                                             className="icon-btn" 
-                                            onClick={() => window.open('/partners/new', '_blank')} 
+                                            onClick={() => setModal({
+                                                isOpen: true,
+                                                type: 'partner_id',
+                                                mode: 'add',
+                                                initialData: {
+                                                    name: '',
+                                                    types: [formData.document_type === 'Purchase Order' ? 'Supplier' : 'Customer']
+                                                }
+                                            })} 
                                             style={{ padding: '8px', background: '#f8fafc' }}
-                                            title="Add New Partner (Opens in new window)"
+                                            title="Add New Partner"
                                         >
                                             <Plus size={16} />
                                         </button>

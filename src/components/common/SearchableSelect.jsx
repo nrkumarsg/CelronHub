@@ -19,6 +19,7 @@ const SearchableSelect = ({
     const [searchTerm, setSearchTerm] = useState('');
     const [isOpen, setIsOpen] = useState(false);
     const dropdownRef = useRef(null);
+    const cleanAddNewText = (addNewText || 'Add New').replace(/^\+\s*/, '');
 
     const selectedOption = options.find(opt => opt.id === value || (value && opt.id && String(opt.id).toLowerCase() === String(value).toLowerCase()));
     const filteredOptions = options.filter(opt => {
@@ -177,7 +178,7 @@ const SearchableSelect = ({
                                 }}
                             >
                                 <Plus size={16} style={{ marginRight: '8px' }} />
-                                {addNewText}
+                                {cleanAddNewText}
                             </div>
                         )}
                         {filteredOptions.length > 0 ? (
@@ -226,7 +227,7 @@ const SearchableSelect = ({
                                     <button
                                         type="button"
                                         onClick={() => {
-                                            onAddNew();
+                                            onAddNew(searchTerm);
                                             setIsOpen(false);
                                             setSearchTerm('');
                                         }}
@@ -246,7 +247,7 @@ const SearchableSelect = ({
                                         }}
                                     >
                                         <Plus size={14} />
-                                        {addNewText}
+                                        {cleanAddNewText}
                                     </button>
                                 )}
                             </div>
