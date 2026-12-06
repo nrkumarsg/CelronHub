@@ -35,10 +35,16 @@ const Login = () => {
         setError('');
         setLoading(true);
 
-        const { error } = await signIn({ email, password });
+        const { error } = await signIn({ email: email.trim(), password });
 
         if (error) {
-            setError(error.message);
+            if (error.message?.toLowerCase().includes('failed to fetch')) {
+                setError(
+                    'Unable to reach the CelronHub authentication server (Failed to fetch). The database may be waking up or blocked by a VPN/firewall — please wait a few seconds and click Sign In again.'
+                );
+            } else {
+                setError(error.message);
+            }
         } else {
             navigate('/');
         }

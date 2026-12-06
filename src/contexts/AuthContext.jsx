@@ -439,7 +439,15 @@ export const AuthProvider = ({ children }) => {
         },
         signUp: (data) => supabase.auth.signUp(data),
         signIn: async (data) => {
-            const primary = await supabase.auth.signInWithPassword(data);
+            let primary = await supabase.auth.signInWithPassword(data);
+            for (
+                let attempt = 1;
+                attempt <= 2 && primary.error?.message?.toLowerCase().includes('failed to fetch');
+                attempt++
+            ) {
+                await new Promise((resolve) => setTimeout(resolve, attempt * 1200));
+                primary = await supabase.auth.signInWithPassword(data);
+            }
             if (!primary.error) return primary;
 
             // Kiosk PIN fallback: catalog-only deployments authenticate staff via a
